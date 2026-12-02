@@ -1,10 +1,34 @@
-# Grounded or not
+# ClaimTrace
 
 A checker for claims in an AI support answer. It takes a plain-text policy and
 answer, and returns one verdict per extracted claim with a relevant policy
 passage and reason. Python 3.10+ is needed. The default rules backend has no
 dependencies; an optional model backend uses local open models and needs no
 API key.
+
+## HTTP API
+
+Install the small API dependencies and start the local server:
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/docs` for interactive request examples. Or call
+`POST /check` directly:
+
+```bash
+curl -sS http://127.0.0.1:8000/check \
+  -H 'Content-Type: application/json' \
+  -d '{"reference":"Shipping costs $5.","answer":"Shipping is free."}'
+```
+
+The request fields are `reference`, `answer`, and optional `backend` (`rules`
+by default, or `model`). The response has `backend` and a `results` list with
+one verdict per claim. `GET /health` returns `{"status":"ok"}`. To use
+`"backend":"model"`, also install `requirements-model.txt`. Models load on
+the first model request and are reused for later requests.
 
 ## Run
 

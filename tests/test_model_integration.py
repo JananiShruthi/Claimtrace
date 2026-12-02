@@ -1,9 +1,13 @@
 """Run with RUN_MODEL_TESTS=1 after installing the optional model dependencies."""
 
+import asyncio
 import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import httpx
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,3 +40,21 @@ class ModelIntegrationTests(unittest.TestCase):
         result = self.checker.check("The store is closed on Sundays.",
                                     "The shop does not open on Sunday.")
         self.assertEqual(result[0]["verdict"], "supported")
+
+    def test_model_backend_through_api(self):
+        from api import app
+
+        async def request():
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport,
+                                         base_url="http://testserver") as client:
+                return await client.post("/check", json={
+                    "reference": "Shipping is free.",
+                    "answer": "Delivery is complimentary.",
+                    "backend": "model",
+                })
+
+        with patch("api.get_model_checker", return_value=self.checker):
+            response = asyncio.run(request())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"][0]["verdict"], "supported")
