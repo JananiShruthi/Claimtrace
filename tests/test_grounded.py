@@ -53,6 +53,11 @@ class GroundedTests(unittest.TestCase):
                        "Returns are accepted within 30 days without a receipt.")
         self.assertEqual(result[0]["verdict"], "unsupported")
 
+    def test_provided_condition_is_not_ignored(self):
+        result = check("Refunds are available within 30 days provided the item is unopened.",
+                       "Refunds are available within 30 days.")
+        self.assertEqual(result[0]["verdict"], "unsupported")
+
 
 if __name__ == "__main__":
     unittest.main()

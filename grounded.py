@@ -100,7 +100,7 @@ def required_terms(evidence: str) -> set[str]:
         required.update(tokens(match.group(1)))
     for match in re.finditer(r"\b([a-z]+)\s+(?:is|are)\s+required\b", evidence, re.I):
         required.update(tokens(match.group(1)))
-    for match in re.finditer(r"\b(?:if|only if)\s+([^,.!?;]+)", evidence, re.I):
+    for match in re.finditer(r"\b(?:if|only if|provided(?: that)?)\s+([^,.!?;]+)", evidence, re.I):
         required.update(tokens(match.group(1)))
     return required
 
@@ -114,10 +114,11 @@ def assess(claim: str, evidence: str) -> tuple[bool, str]:
     if coverage < 0.72:
         return False, "insufficient matching facts"
     sentences = split_sentences(evidence)
-    main = max(sentences, key=lambda sentence: len(claim_terms & tokens(sentence)))
+    main_i = max(range(len(sentences)), key=lambda i: len(claim_terms & tokens(sentences[i])))
+    main = sentences[main_i]
     conditions = required_terms(main)
-    for sentence in sentences:
-        if sentence != main and re.search(r"\b(?:is|are) required\b|\bonly if\b|^if\b", sentence, re.I):
+    for sentence in sentences[main_i + 1:]:
+        if re.search(r"\b(?:is|are) required\b|\bonly if\b|^if\b", sentence, re.I):
             conditions.update(required_terms(sentence))
     core_terms = claim_terms - conditions
     if core_terms and len(core_terms & tokens(main)) / len(core_terms) < 0.72:
@@ -184,16 +185,23 @@ def main() -> None:
     command = sub.add_parser("check", help="check two UTF-8 text files")
     command.add_argument("--reference-file", type=Path, required=True)
     command.add_argument("--answer-file", type=Path, required=True)
-    sub.add_parser("demo", help="run the three bundled examples")
+    command.add_argument("--backend", choices=("rules", "model"), default="rules")
+    demo = sub.add_parser("demo", help="run the three bundled examples")
+    demo.add_argument("--backend", choices=("rules", "model"), default="rules")
     args = parser.parse_args()
+    if args.backend == "model":
+        from model_checker import ModelChecker
+        checker = ModelChecker().check
+    else:
+        checker = check
     if args.command == "demo":
         base = Path(__file__).resolve().parent / "examples"
         reference = (base / "policy.txt").read_text(encoding="utf-8")
-        output = {name: check(reference, (base / f"{name}.txt").read_text(encoding="utf-8"))
+        output = {name: checker(reference, (base / f"{name}.txt").read_text(encoding="utf-8"))
                   for name in ("supported", "unsupported", "mixed")}
     else:
-        output = check(args.reference_file.read_text(encoding="utf-8"),
-                       args.answer_file.read_text(encoding="utf-8"))
+        output = checker(args.reference_file.read_text(encoding="utf-8"),
+                         args.answer_file.read_text(encoding="utf-8"))
     print(json.dumps(output, indent=2))
 
 
