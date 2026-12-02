@@ -109,22 +109,3 @@ policy vectors. A vector index would be needed for a very large collection.
 The three examples cover a supported paraphrase, an unsupported time claim,
 and an answer containing one supported and one unsupported claim. The tests
 also cover a highly similar contradiction and a missing receipt condition.
-
-## Where it gets things wrong
-
-Rules mode rejects many valid paraphrases. Model mode handles some of them,
-such as `Shipping is free` → `Delivery is complimentary`, but still rejects
-some others, including `take back` for `return` in one tested example. It can
-also be confidently wrong: the NLI model gave high entailment to a refund
-claim that omitted an `unopened` condition; the explicit condition check
-caught that particular mistake. Other condition phrasing can slip through.
-
-Both modes use a simple clause splitter. For example, `Refunds and exchanges
-are allowed` can become a misleading fragment, `Refunds`, plus a second
-claim. Two-sentence policy windows can combine unrelated rules. The tool also
-does not check which important policy facts the answer omitted. Review a
-`supported` verdict against its cited evidence, especially for consequential
-decisions.
-
-Given more time, I would improve claim splitting and build a labeled set of
-policy/answer examples to tune the thresholds and measure false support.
